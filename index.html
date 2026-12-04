@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#004aad">
+  <meta name="description" content="Trang thử nghiệm kỹ thuật PWA Bridge của Chi đoàn Thôn Ba Lăng.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Ba Lăng – Kiểm thử PWA Bridge</title>
+  <script src="./config.js"></script>
+  <style>
+    :root{color-scheme:light;--blue:#004aad;--ink:#1d2939;--muted:#667085;--line:#e4e7ec;--bg:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    header{background:var(--blue);color:#fff;padding:22px 18px 26px}header .brand{display:flex;align-items:center;gap:13px;max-width:760px;margin:auto}
+    header img{width:52px;height:52px;object-fit:contain;background:#fff;border-radius:12px;padding:5px}h1{font-size:20px;line-height:1.25;margin:0}header p{margin:5px 0 0;color:#e7efff;font-size:13px}
+    main{max-width:760px;margin:18px auto;padding:0 14px 32px}.notice{border:1px solid #f3d49b;background:#fff8e8;color:#754c00;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px;margin:12px 0;box-shadow:0 2px 8px rgba(16,24,40,.04)}
+    h2{font-size:17px;margin:0 0 8px}p{margin:7px 0}.muted{color:var(--muted);font-size:14px}.status{font-size:14px;margin-top:8px;overflow-wrap:anywhere}
+    .pill{display:inline-block;border-radius:999px;padding:3px 9px;background:#eef2f6;color:#475467;font-size:12px;font-weight:650}
+    .pill.ok{background:#e8f7ee;color:#176b3a}.pill.warn{background:#fff3dd;color:#8a5700}.pill.err{background:#fdecec;color:#9f2525}
+    button{appearance:none;border:0;border-radius:10px;background:var(--blue);color:#fff;padding:11px 16px;font-size:15px;font-weight:650;cursor:pointer;min-height:44px}
+    button.secondary{background:#eef3fb;color:#174a91;border:1px solid #ccdbf2}button:disabled{opacity:.5;cursor:not-allowed}
+    .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;padding:10px;border-radius:9px;font-size:13px;min-height:40px}
+    footer{max-width:760px;margin:0 auto;padding:0 14px 24px;color:var(--muted);font-size:12px}
+    iframe{position:absolute;width:1px;height:1px;border:0;left:-10000px;top:-10000px}
+  </style>
+</head>
+<body>
+<header><div class="brand"><img src="./icons/icon-192.png" alt="Biểu tượng Chi đoàn Ba Lăng"><div><h1>Chi đoàn Thôn Ba Lăng</h1><p>PHÒNG KIỂM THỬ KỸ THUẬT · PWA BRIDGE POC</p></div></div></header>
+<main>
+  <div class="notice"><strong>Đây chỉ là trang thử nghiệm.</strong> Không phải website V1458 đang sử dụng. Không nhập mật khẩu, thông tin đoàn viên, dữ liệu điểm danh hoặc thông tin riêng tư tại đây.</div>
+  <section class="card">
+    <h2>1. Kiểm tra PWA</h2>
+    <div class="row"><span class="pill" id="swBadge">Đang kiểm tra…</span><span class="pill" id="manifestBadge">Manifest: chưa kiểm tra</span></div>
+    <p class="muted">Trang thử nghiệm được phục vụ từ GitHub Pages. Service worker chỉ cache trang và tài nguyên tĩnh cùng origin; không cache lời gọi Apps Script.</p>
+    <div class="status" id="swStatus">Đang khởi tạo kiểm tra…</div>
+  </section>
+  <section class="card">
+    <h2>2. Kiểm tra kết nối Google Apps Script</h2>
+    <p class="muted">Nút bên dưới chỉ gửi một thông điệp PING vô hại tới dự án Apps Script thử nghiệm. Không đọc/ghi Google Sheets, Google Drive hoặc tài khoản người dùng.</p>
+    <div class="row"><button id="connectButton" type="button">Kiểm tra kết nối</button><span class="pill" id="bridgeBadge">Chưa kết nối</span></div>
+    <p class="status" id="bridgeStatus">Chưa chạy kiểm tra. Cần điền URL Web App thử nghiệm trong config.js sau khi triển khai dự án GAS thử nghiệm.</p>
+    <div class="result" id="bridgeDetails">Kết quả sẽ hiển thị tại đây.</div>
+  </section>
+  <section class="card">
+    <h2>3. Phạm vi thử nghiệm</h2>
+    <p class="muted">Đợt này chỉ kiểm tra khả năng phục vụ PWA và trao đổi PING giữa GitHub Pages với Apps Script. Chưa tích hợp đăng nhập, phân quyền, API nghiệp vụ hoặc dữ liệu thật.</p>
+  </section>
+</main>
+<iframe id="bridgeFrame" title="Apps Script bridge test" aria-hidden="true" referrerpolicy="no-referrer"></iframe>
+<footer>POC riêng biệt · Không thay thế repository chính CHI_DOAN_BA_LANG_V1458_GAS · Không dùng cho production.</footer>
+<script>
+(function () {
+  'use strict';
+  const config = window.BALANG_PWA_BRIDGE_CONFIG || {};
+  const frame = document.getElementById('bridgeFrame');
+  const connectButton = document.getElementById('connectButton');
+  const bridgeBadge = document.getElementById('bridgeBadge');
+  const bridgeStatus = document.getElementById('bridgeStatus');
+  const bridgeDetails = document.getElementById('bridgeDetails');
+  let activeNonce = '';
+  let gasOrigin = '';
+  let requestId = '';
+  let handshakeTimer = null;
+
+  function badge(el, text, kind) { el.textContent = text; el.className = 'pill' + (kind ? ' ' + kind : ''); }
+  function randomToken(bytes) {
+    const data = new Uint8Array(bytes);
+    crypto.getRandomValues(data);
+    return Array.from(data, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function isGoogleAppsScriptOrigin(origin) {
+    try {
+      const u = new URL(origin);
+      return u.protocol === 'https:' && (u.hostname === 'script.google.com' || u.hostname === 'googleusercontent.com' || u.hostname.endsWith('.googleusercontent.com'));
+    } catch (_) { return false; }
+  }
+  function showFailure(message) {
+    badge(bridgeBadge, 'Không thành công', 'err');
+    bridgeStatus.textContent = message;
+    bridgeDetails.textContent = 'Không nhận được phản hồi PING hợp lệ.';
+    connectButton.disabled = false;
+    if (handshakeTimer) clearTimeout(handshakeTimer);
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== frame.contentWindow) return;
+    const data = event.data;
+    if (!data || data.channel !== 'V1458_PWA_BRIDGE_TEST' || typeof data.type !== 'string') return;
+    if (!isGoogleAppsScriptOrigin(event.origin)) return;
+    if (data.nonce !== activeNonce) return;
+
+    if (data.type === 'READY') {
+      gasOrigin = event.origin;
+      requestId = randomToken(12);
+      frame.contentWindow.postMessage({
+        channel: 'V1458_PWA_BRIDGE_TEST', type: 'PING', nonce: activeNonce,
+        requestId: requestId, payload: { echo: 'V1458_PWA_PING' }
+      }, gasOrigin);
+      bridgeStatus.textContent = 'Đã bắt tay với Apps Script; đang chờ phản hồi PING…';
+      return;
+    }
+    if (data.type === 'PONG' && data.requestId === requestId && data.ok === true && data.echo === 'V1458_PWA_PING') {
+      badge(bridgeBadge, 'PING thành công', 'ok');
+      bridgeStatus.textContent = 'Kết nối thử nghiệm thành công.';
+      bridgeDetails.textContent = 'Nguồn phản hồi: ' + event.origin + '\nThời gian máy chủ: ' + String(data.serverTime || 'không có') + '\nMã kiểm tra: ' + requestId;
+      connectButton.disabled = false;
+      if (handshakeTimer) clearTimeout(handshakeTimer);
+      return;
+    }
+    if (data.type === 'ERROR') showFailure('Apps Script đã trả lỗi: ' + String(data.message || 'Lỗi không xác định.'));
+  });
+
+  connectButton.addEventListener('click', function () {
+    const rawUrl = String(config.bridgeWebAppUrl || '').trim();
+    if (!rawUrl) {
+      showFailure('Chưa cấu hình bridgeWebAppUrl trong config.js. Đây là URL Web App thử nghiệm kết thúc bằng /exec.');
+      return;
+    }
+    let url;
+    try { url = new URL(rawUrl); } catch (_) { showFailure('URL Apps Script không hợp lệ.'); return; }
+    if (url.protocol !== 'https:' || url.hostname !== 'script.google.com' || !url.pathname.includes('/macros/s/')) {
+      showFailure('Chỉ chấp nhận URL HTTPS Web App từ script.google.com/macros/s/…/exec.'); return;
+    }
+    url.searchParams.set('bridge', '1');
+    activeNonce = randomToken(24);
+    gasOrigin = ''; requestId = '';
+    connectButton.disabled = true;
+    badge(bridgeBadge, 'Đang kết nối…', 'warn');
+    bridgeStatus.textContent = 'Đang mở cầu kiểm thử Apps Script…';
+    bridgeDetails.textContent = 'Đang chờ iframe tải xong.';
+    frame.onload = function () {
+      // Wildcard is used only for this nonce-only HELLO. No secrets or user data are sent.
+      frame.contentWindow.postMessage({ channel: 'V1458_PWA_BRIDGE_TEST', type: 'HELLO', nonce: activeNonce }, '*');
+      bridgeStatus.textContent = 'Đã gửi HELLO; chờ xác nhận từ Apps Script…';
+    };
+    frame.src = url.toString();
+    if (handshakeTimer) clearTimeout(handshakeTimer);
+    handshakeTimer = setTimeout(function () {
+      if (connectButton.disabled) showFailure('Hết thời gian chờ. Có thể URL triển khai sai, chưa cấu hình Script Property, hoặc Apps Script không cho phép nhúng iframe trong lần thử này.');
+    }, 20000);
+  });
+
+  async function checkPwa() {
+    const swBadge = document.getElementById('swBadge');
+    const swStatus = document.getElementById('swStatus');
+    const manifestBadge = document.getElementById('manifestBadge');
+    try {
+      const response = await fetch('./manifest.webmanifest', { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const manifest = await response.json();
+      const hasIcons = Array.isArray(manifest.icons) && manifest.icons.some(i => i.sizes === '192x192') && manifest.icons.some(i => i.sizes === '512x512');
+      if (!hasIcons || manifest.scope !== './' || manifest.start_url !== './index.html') throw new Error('Thông tin manifest chưa đúng cấu hình POC.');
+      badge(manifestBadge, 'Manifest hợp lệ sơ bộ', 'ok');
+    } catch (err) { badge(manifestBadge, 'Manifest lỗi', 'err'); }
+    if (!('serviceWorker' in navigator)) {
+      badge(swBadge, 'Không hỗ trợ Service Worker', 'err');
+      swStatus.textContent = 'Trình duyệt hiện tại không hỗ trợ Service Worker.';
+      return;
+    }
+    if (!window.isSecureContext) {
+      badge(swBadge, 'Chưa phải HTTPS', 'warn');
+      swStatus.textContent = 'Service Worker cần secure context. Hãy mở trang qua URL HTTPS GitHub Pages.';
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      badge(swBadge, 'Service Worker đã đăng ký', 'ok');
+      swStatus.textContent = 'Scope: ' + registration.scope + '\nTrạng thái: ' + (registration.active ? 'active' : 'đang cài đặt/kích hoạt');
+    } catch (err) {
+      badge(swBadge, 'Service Worker lỗi', 'err');
+      swStatus.textContent = String(err && err.message || err);
+    }
+  }
+  checkPwa();
+})();
+</script>
+</body>
+</html>
